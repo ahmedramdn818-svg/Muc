@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>جامعة مايو - بوابة المقررات</title>
   <meta name="theme-color" content="#811a21" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -187,12 +188,26 @@
           </div>
           <div class="field">
             <label for="loginId">الرقم التعريفي</label>
-            <input id="loginId" required placeholder="DOC101 أو STU2026 أو OWNER2026" dir="ltr" autocomplete="username">
+            <input id="loginId" required placeholder="DOC101 أو STU2026" dir="ltr" autocomplete="username">
           </div>
           <div id="loginError" class="error"></div>
           <button class="primary" type="submit">تسجيل الدخول</button>
         </form>
-        <div class="demo-ids">Demo: DOC101 | STU2026 | OWNER2026</div>
+        <div class="demo-ids">دخول الطلاب والدكاترة تجريبي بالرقم التعريفي.</div>
+        <button type="button" class="small-btn light" style="width:100%;margin-top:16px" onclick="toggleOwnerLogin()">دخول المالك بالبريد الإلكتروني</button>
+        <form id="ownerLoginForm" class="hidden" style="margin-top:16px">
+          <div class="field">
+            <label for="ownerEmail">البريد الإلكتروني للمالك</label>
+            <input id="ownerEmail" type="email" required value="ahmedramdn818@gmail.com" autocomplete="email" dir="ltr">
+          </div>
+          <div class="field">
+            <label for="ownerPassword">كلمة المرور</label>
+            <input id="ownerPassword" type="password" required minlength="8" autocomplete="current-password" dir="ltr">
+          </div>
+          <div id="ownerAuthMessage" class="error"></div>
+          <button class="primary" type="submit">دخول المالك</button>
+          <button type="button" class="small-btn light" style="width:100%;margin-top:10px" onclick="registerOwner()">إنشاء حساب بهذا البريد</button>
+        </form>
       </div>
     </div>
     <aside class="login-art">
@@ -297,8 +312,13 @@
   <div id="toast" class="toast hidden"></div>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script>
+    const OWNER_EMAIL = "ahmedramdn818@gmail.com";
+    const SUPABASE_URL = "https://xkqijmnqnlhqcjxqsvyz.supabase.co";
+    const SUPABASE_ANON_KEY = "Sb_publishable_VXt7deULUugbLjSqHm-baQ_JDRW01dL";
+    const supabaseClient = window.supabase
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
     const users = [
-      { id:"OWNER2026", name:"مالك الموقع", role:"admin", dept:"إدارة المنصة" },
       { id:"DOC101", name:"د. أحمد حسن", role:"doctor", dept:"علوم الحاسب" },
       { id:"DOC102", name:"د. سارة محمود", role:"doctor", dept:"إدارة الأعمال" },
       { id:"25132594", name:"Ahmed mohamed Ibrahim mohamed", role:"student", dept:"طالب" },
@@ -332,6 +352,52 @@
       localStorage.setItem("mucLogs", JSON.stringify(logs));
       localStorage.setItem("mucExams", JSON.stringify(exams));
       localStorage.setItem("mucSubmissions", JSON.stringify(submissions));
+    }
+    function toggleOwnerLogin() {
+      document.getElementById("ownerLoginForm").classList.toggle("hidden");
+    }
+    function showOwnerAuthMessage(message) {
+      const el = document.getElementById("ownerAuthMessage");
+      el.textContent = message;
+      el.style.display = "block";
+    }
+    function isOwnerEmail(email) {
+      return email.trim().toLowerCase() === OWNER_EMAIL;
+    }
+    document.getElementById("ownerLoginForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const email = document.getElementById("ownerEmail").value.trim().toLowerCase();
+      const password = document.getElementById("ownerPassword").value;
+      if (!isOwnerEmail(email)) return showOwnerAuthMessage("هذا البريد غير مسجل كمالك للموقع.");
+      if (!supabaseClient) return showOwnerAuthMessage("تعذر تحميل خدمة تسجيل الدخول. تحقق من اتصال الإنترنت ثم أعد المحاولة.");
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error || !data?.user || !isOwnerEmail(data.user.email || "")) {
+        return showOwnerAuthMessage(error?.message || "تعذر التحقق من حساب المالك.");
+      }
+      document.getElementById("ownerAuthMessage").style.display = "none";
+      current = { id:data.user.id, name:data.user.user_metadata?.full_name || "مالك الموقع", role:"admin", dept:"إدارة المنصة" };
+      openApp();
+    });
+    async function registerOwner() {
+      const email = document.getElementById("ownerEmail").value.trim().toLowerCase();
+      const password = document.getElementById("ownerPassword").value;
+      if (!isOwnerEmail(email)) return showOwnerAuthMessage("يمكن إنشاء حساب المالك للبريد المحدد فقط.");
+      if (password.length < 8) return showOwnerAuthMessage("أنشئ كلمة مرور لا تقل عن 8 أحرف.");
+      if (!supabaseClient) return showOwnerAuthMessage("تعذر تحميل خدمة تسجيل الدخول. تحقق من اتصال الإنترنت ثم أعد المحاولة.");
+      const { data, error } = await supabaseClient.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { full_name:"مالك الموقع" },
+          emailRedirectTo: "https://ahmedramdn818-svg.github.io/Muc/"
+        }
+      });
+      if (error) return showOwnerAuthMessage(error.message);
+      if (!data.session) {
+        return showOwnerAuthMessage("أرسلنا رسالة تأكيد إلى بريدك. افتحها لتفعيل الحساب، ثم ارجع وسجّل الدخول.");
+      }
+      current = { id:data.user.id, name:"مالك الموقع", role:"admin", dept:"إدارة المنصة" };
+      openApp();
     }
     document.getElementById("loginForm").addEventListener("submit", e => {
       e.preventDefault();
@@ -367,12 +433,17 @@
       if (owner) renderOwnerDashboard();
       showPage(owner ? "admin" : "lectures");
     }
-    function logout() {
+    async function logout() {
       clearInterval(qrTimer);
+      if (current?.role === "admin" && supabaseClient) {
+        const { error } = await supabaseClient.auth.signOut();
+        if (error) notify("تعذر إنهاء جلسة الدخول بشكل صحيح");
+      }
       activeSession = null; current = null;
       document.getElementById("appShell").classList.add("hidden");
       document.getElementById("loginView").classList.remove("hidden");
       document.getElementById("loginForm").reset();
+      document.getElementById("ownerLoginForm").reset();
     }
     function showPage(page) {
       document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.page === page));
