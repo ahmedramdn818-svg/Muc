@@ -207,6 +207,7 @@
           <div id="ownerAuthMessage" class="error"></div>
           <button class="primary" type="submit">دخول المالك</button>
           <button type="button" class="small-btn light" style="width:100%;margin-top:10px" onclick="registerOwner()">إنشاء حساب بهذا البريد</button>
+          <button type="button" class="small-btn light" style="width:100%;margin-top:10px" onclick="resendOwnerConfirmation()">إعادة إرسال رسالة التأكيد</button>
         </form>
       </div>
     </div>
@@ -356,10 +357,24 @@
     function toggleOwnerLogin() {
       document.getElementById("ownerLoginForm").classList.toggle("hidden");
     }
-    function showOwnerAuthMessage(message) {
+    function showOwnerAuthMessage(message, success = false) {
       const el = document.getElementById("ownerAuthMessage");
       el.textContent = message;
+      el.style.background = success ? "#eaf7ef" : "";
+      el.style.color = success ? "#216b43" : "";
       el.style.display = "block";
+    }
+    async function resendOwnerConfirmation() {
+      const email = document.getElementById("ownerEmail").value.trim().toLowerCase();
+      if (!isOwnerEmail(email)) return showOwnerAuthMessage("يمكن إرسال رابط التأكيد إلى بريد المالك المحدد فقط.");
+      if (!supabaseClient) return showOwnerAuthMessage("تعذر تحميل خدمة تسجيل الدخول. تحقق من اتصال الإنترنت ثم أعد المحاولة.");
+      const { error } = await supabaseClient.auth.resend({
+        type: "signup",
+        email,
+        options: { emailRedirectTo:"https://ahmedramdn818-svg.github.io/Muc/" }
+      });
+      if (error) return showOwnerAuthMessage(error.message);
+      showOwnerAuthMessage("طلبنا إعادة إرسال رسالة التأكيد. افحص الوارد والرسائل غير المرغوب فيها.", true);
     }
     function isOwnerEmail(email) {
       return email.trim().toLowerCase() === OWNER_EMAIL;
