@@ -147,6 +147,18 @@
     .list-item { display:flex; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid #efeeee; padding:10px 0; font-size:13px; }
     .list-item:last-child { border-bottom:0; }
     .toast { position: fixed; left: 24px; bottom: 24px; z-index: 50; background: #252525; color:white; border-radius:10px; padding:12px 16px; font-size:13px; box-shadow:0 10px 30px rgba(0,0,0,.18); }
+    .chat-layout { display:grid; grid-template-columns:220px minmax(0,1fr); gap:16px; min-height:420px; }
+    .chat-users { max-height:420px; overflow-y:auto; }
+    .chat-user { width:100%; border:0; border-bottom:1px solid #efeeee; background:white; padding:12px 10px; text-align:right; border-radius:8px; }
+    .chat-user.active { background:var(--burgundy-light); color:var(--burgundy); font-weight:800; }
+    .chat-room { display:flex; flex-direction:column; min-height:420px; }
+    .chat-messages { flex:1; max-height:350px; overflow-y:auto; padding:12px 4px; }
+    .chat-bubble { max-width:75%; margin-bottom:8px; padding:9px 12px; border-radius:12px 12px 12px 3px; background:#f1f1ef; font-size:13px; }
+    .chat-bubble.mine { margin-right:auto; border-radius:12px 12px 3px 12px; background:var(--burgundy); color:white; }
+    .chat-form { display:flex; gap:8px; padding-top:10px; border-top:1px solid #efeeee; }
+    .chat-form input { flex:1; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+    .question-row { border:1px solid var(--line); border-radius:12px; padding:12px; background:#fff; margin-bottom:10px; }
+    .question-row input { margin-bottom:8px; }
 
     @media (max-width: 980px) {
       #loginView { grid-template-columns: 1fr; }
@@ -168,6 +180,7 @@
       main.app-main { padding:18px 14px 86px; }
       .grid-cards, .split, .stats { grid-template-columns:1fr; }
       .toolbar { flex-direction:column; }
+      .chat-layout { grid-template-columns:1fr; }
     }
   </style>
 </head>
@@ -222,6 +235,7 @@
         <button class="nav-btn active" data-page="lectures" onclick="showPage('lectures')"><span class="nav-icon">▦</span><span>المحاضرات</span></button>
         <button class="nav-btn" data-page="attendance" onclick="showPage('attendance')"><span class="nav-icon">⌁</span><span>الغياب</span></button>
         <button class="nav-btn" data-page="exams" onclick="showPage('exams')"><span class="nav-icon">✓</span><span>الامتحانات</span></button>
+        <button id="chatNav" class="nav-btn" data-page="chat" onclick="showPage('chat')"><span class="nav-icon">✉</span><span>التواصل</span></button>
         <button id="ownerNav" class="nav-btn hidden" data-page="admin" onclick="showPage('admin')"><span class="nav-icon">⚙</span><span>لوحة المالك</span></button>
       </nav>
       <main class="app-main">
@@ -278,12 +292,35 @@
               <input id="examCourse" placeholder="اسم المقرر">
               <input id="examTitle" placeholder="عنوان الامتحان">
               <input id="examDuration" type="number" min="1" value="15" placeholder="المدة بالدقائق">
-              <textarea id="examQuestions" rows="7" placeholder="اكتب كل سؤال بهذه الصيغة:&#10;السؤال | اختيار1 | اختيار2 | اختيار3 | اختيار4 | الإجابة الصحيحة (رقم من 1 إلى 4)"></textarea>
+              <select id="examType" onchange="renderExamQuestionBuilder()">
+                <option value="mcq">اختيار من متعدد</option>
+                <option value="tf">صح أو خطأ</option>
+              </select>
+              <div id="examQuestionBuilder" class="space-y-2"></div>
+              <button type="button" class="small-btn light" onclick="addExamQuestion()">إضافة سؤال</button>
               <button class="small-btn" onclick="addExam()">نشر الامتحان</button>
             </div>
-            <div class="panel"><h3>النتائج</h3><div id="gradesList"></div></div>
+            <div class="panel">
+              <h3>النتائج ونموذج الإجابات</h3>
+              <div id="gradesList"></div>
+              <div id="doctorExamPreview" style="margin-top:14px"></div>
+            </div>
           </div>
           <div id="studentExams" class="grid-cards"></div>
+        </section>
+        <section id="pageChat" class="hidden">
+          <div class="page-head"><div><h2>التواصل</h2><p>محادثات تجريبية بين الدكتور والطالب</p></div></div>
+          <div class="chat-layout">
+            <aside class="panel chat-users" id="chatUsers"></aside>
+            <div class="panel chat-room">
+              <h3 id="chatPeerName" style="margin:0 0 8px">اختر محادثة</h3>
+              <div id="chatMessages" class="chat-messages"></div>
+              <div class="chat-form">
+                <input id="chatInput" placeholder="اكتب رسالتك..." maxlength="500">
+                <button class="small-btn" onclick="sendChatMessage()">إرسال</button>
+              </div>
+            </div>
+          </div>
         </section>
         <section id="pageAdmin" class="hidden">
           <div class="page-head"><div><h2>لوحة مالك الموقع</h2><p>إدارة الحسابات والمحتوى التجريبي</p></div></div>
@@ -355,6 +392,9 @@
     let activeSession = null;
     let qrTimer = null;
     let lectureDbPromise;
+    let examDraftQuestions = [];
+    let chatMessages = JSON.parse(localStorage.getItem("mucChatMessages") || "[]");
+    let chatPeerId = null;
 
     function openLectureDb() {
       if (!("indexedDB" in window)) return Promise.reject(new Error("المتصفح لا يدعم حفظ الملفات التجريبي."));
@@ -410,6 +450,7 @@
       localStorage.setItem("mucLogs", JSON.stringify(logs));
       localStorage.setItem("mucExams", JSON.stringify(exams));
       localStorage.setItem("mucSubmissions", JSON.stringify(submissions));
+      localStorage.setItem("mucChatMessages", JSON.stringify(chatMessages));
     }
     document.getElementById("loginForm").addEventListener("submit", e => {
       e.preventDefault();
@@ -434,6 +475,7 @@
       const owner = current.role === "admin";
       if (doctor && !activeSession) activeSession = sessions.find(session => session.active) || null;
       document.getElementById("ownerNav").classList.toggle("hidden", !owner);
+      document.getElementById("chatNav").classList.toggle("hidden", owner);
       document.querySelectorAll('.nav-btn[data-page="lectures"], .nav-btn[data-page="attendance"], .nav-btn[data-page="exams"]').forEach(button => button.classList.toggle("hidden", owner));
       document.getElementById("doctorLectureTools").classList.toggle("hidden", !doctor);
       document.getElementById("doctorAttendance").classList.toggle("hidden", !doctor);
@@ -444,6 +486,8 @@
       renderAttendance();
       if (doctor && activeSession?.active) drawQr();
       renderExams();
+      renderChat();
+      if (doctor && examDraftQuestions.length === 0) addExamQuestion();
       if (owner) renderOwnerDashboard();
       showPage(owner ? "admin" : "lectures");
     }
@@ -463,6 +507,7 @@
       document.querySelector("#pageLectures").classList.toggle("hidden", page !== "lectures");
       document.querySelector("#pageAttendance").classList.toggle("hidden", page !== "attendance");
       document.querySelector("#pageExams").classList.toggle("hidden", page !== "exams");
+      document.querySelector("#pageChat").classList.toggle("hidden", page !== "chat");
       document.querySelector("#pageAdmin").classList.toggle("hidden", page !== "admin");
     }
 
@@ -692,23 +737,157 @@
       notify("تم إنهاء جلسة الحضور.");
     }
 
+    function renderChat() {
+      if (!current || current.role === "owner" || current.role === "admin") return;
+      const peers = users.filter(user =>
+        current.role === "doctor" ? user.role === "student" : user.role === "doctor"
+      );
+      if (!peers.length) {
+        document.getElementById("chatUsers").innerHTML = '<p style="color:#888;font-size:13px">لا توجد جهات تواصل متاحة.</p>';
+        return;
+      }
+      if (!chatPeerId || !peers.some(peer => peer.id === chatPeerId)) chatPeerId = peers[0].id;
+      document.getElementById("chatUsers").innerHTML = peers.map(peer =>
+        `<button type="button" class="chat-user ${peer.id === chatPeerId ? "active" : ""}" onclick="selectChatPeer('${escapeHtml(peer.id)}')">
+          <strong>${escapeHtml(peer.name)}</strong><br><span style="color:#687184;font-size:11px">${escapeHtml(peer.id)}</span>
+        </button>`
+      ).join("");
+      renderChatMessages();
+    }
+    function selectChatPeer(peerId) {
+      chatPeerId = peerId;
+      renderChat();
+    }
+    function renderChatMessages() {
+      if (!chatPeerId || !current) return;
+      const peer = users.find(user => user.id === chatPeerId);
+      if (peer) document.getElementById("chatPeerName").textContent = peer.name;
+      const conversation = chatMessages.filter(message =>
+        (message.senderId === current.id && message.receiverId === chatPeerId) ||
+        (message.senderId === chatPeerId && message.receiverId === current.id)
+      );
+      document.getElementById("chatMessages").innerHTML = conversation.length
+        ? conversation.map(message => `<div class="chat-bubble ${message.senderId === current.id ? "mine" : ""}">
+            ${escapeHtml(message.text)}<br><span style="font-size:10px;opacity:.75">${escapeHtml(message.time)}</span>
+          </div>`).join("")
+        : '<p style="color:#888;font-size:13px;text-align:center;margin-top:30px">لا توجد رسائل بعد.</p>';
+      const box = document.getElementById("chatMessages");
+      box.scrollTop = box.scrollHeight;
+    }
+    function sendChatMessage() {
+      if (!chatPeerId || !current) return notify("اختر جهة التواصل أولاً.");
+      const input = document.getElementById("chatInput");
+      const text = input.value.trim();
+      if (!text) return notify("اكتب رسالة أولاً.");
+      chatMessages.push({
+        senderId:current.id,
+        senderName:current.name,
+        receiverId:chatPeerId,
+        text,
+        time:new Date().toLocaleTimeString("ar-EG")
+      });
+      input.value = "";
+      save();
+      renderChatMessages();
+    }
+
+    function addExamQuestion() {
+      const type = document.getElementById("examType")?.value || "mcq";
+      examDraftQuestions.push(type === "tf"
+        ? { question:"", type:"tf", options:["صح","خطأ"], correct:0 }
+        : { question:"", type:"mcq", options:["","","",""], correct:0 });
+      renderExamQuestionBuilder();
+    }
+    function renderExamQuestionBuilder() {
+      const type = document.getElementById("examType")?.value || "mcq";
+      examDraftQuestions = examDraftQuestions.map(question => question.type === type
+        ? question
+        : (type === "tf"
+          ? { question:question.question, type:"tf", options:["صح","خطأ"], correct:0 }
+          : { question:question.question, type:"mcq", options:["","","",""], correct:0 }));
+      const builder = document.getElementById("examQuestionBuilder");
+      if (!builder) return;
+      builder.innerHTML = examDraftQuestions.map((question, questionIndex) => {
+        if (question.type === "tf") {
+          return `<div class="question-row">
+            <input type="text" value="${escapeHtml(question.question)}" placeholder="نص السؤال - صح أم خطأ" oninput="examDraftQuestions[${questionIndex}].question=this.value">
+            <label style="display:block;font-size:12px">الإجابة الصحيحة:
+              <select onchange="examDraftQuestions[${questionIndex}].correct=Number(this.value)">
+                <option value="0" ${question.correct === 0 ? "selected" : ""}>صح</option>
+                <option value="1" ${question.correct === 1 ? "selected" : ""}>خطأ</option>
+              </select>
+            </label>
+            <button type="button" class="small-btn light" onclick="removeExamQuestion(${questionIndex})">حذف السؤال</button>
+          </div>`;
+        }
+        return `<div class="question-row">
+          <input type="text" value="${escapeHtml(question.question)}" placeholder="نص السؤال" oninput="examDraftQuestions[${questionIndex}].question=this.value">
+          ${question.options.map((option, optionIndex) =>
+            `<input type="text" value="${escapeHtml(option)}" placeholder="الاختيار ${optionIndex + 1}" oninput="examDraftQuestions[${questionIndex}].options[${optionIndex}]=this.value">`
+          ).join("")}
+          <label style="display:block;font-size:12px">الإجابة الصحيحة:
+            <select onchange="examDraftQuestions[${questionIndex}].correct=Number(this.value)">
+              ${question.options.map((_, optionIndex) =>
+                `<option value="${optionIndex}" ${question.correct === optionIndex ? "selected" : ""}>الاختيار ${optionIndex + 1}</option>`
+              ).join("")}
+            </select>
+          </label>
+          <button type="button" class="small-btn light" onclick="removeExamQuestion(${questionIndex})">حذف السؤال</button>
+        </div>`;
+      }).join("");
+      if (!examDraftQuestions.length) builder.innerHTML = '<p style="color:#888;font-size:12px">أضف سؤالًا واحدًا على الأقل.</p>';
+    }
+    function removeExamQuestion(index) {
+      examDraftQuestions.splice(index, 1);
+      renderExamQuestionBuilder();
+    }
     function addExam() {
       const course = document.getElementById("examCourse").value.trim();
       const title = document.getElementById("examTitle").value.trim();
       const duration = Number(document.getElementById("examDuration").value || 15);
-      const lines = document.getElementById("examQuestions").value.trim().split("\n").filter(Boolean);
-      if (!course || !title || !lines.length) return notify("أكمل بيانات الامتحان والأسئلة");
-      const questions = lines.map(line => {
-        const p = line.split("|").map(x => x.trim());
-        return { question:p[0], options:p.slice(1,5), correct:Number(p[5])-1 };
-      }).filter(q => q.question && q.options.length === 4);
-      if (!questions.length) return notify("صيغة الأسئلة غير صحيحة");
-      exams.unshift({ id:"EX-"+Date.now(), course, title, duration, doctor:current.name, questions });
-      save(); renderExams(); notify("تم نشر الامتحان");
+      if (!course || !title) return notify("أكمل اسم المقرر وعنوان الامتحان");
+      if (!examDraftQuestions.length) return notify("أضف سؤالًا واحدًا على الأقل");
+      const questions = examDraftQuestions.filter(question =>
+        question.question.trim() &&
+        (question.type === "tf" || question.options.every(option => option.trim()))
+      ).map(question => ({
+        question:question.question.trim(),
+        type:question.type,
+        options:[...question.options],
+        correct:Number(question.correct)
+      }));
+      if (!questions.length) return notify("أكمل نصوص الأسئلة والاختيارات والإجابات");
+      exams.unshift({
+        id:"EX-"+Date.now(),
+        course,
+        title,
+        duration,
+        doctor:current.name,
+        questions
+      });
+      examDraftQuestions = [];
+      addExamQuestion();
+      save();
+      renderExams();
+      notify("تم نشر الامتحان");
     }
     function renderExams() {
       if (current.role === "doctor") {
         document.getElementById("gradesList").innerHTML = submissions.length ? submissions.map(s => `<div class="list-item"><strong>${s.studentName}</strong><span>${s.score}/${s.total}</span></div>`).join("") : '<p style="color:#888;font-size:13px">لا توجد تسليمات بعد.</p>';
+        document.getElementById("doctorExamPreview").innerHTML = exams.length
+          ? exams.map(exam => `<div style="border-top:1px solid #efeeee;padding-top:12px;margin-top:12px">
+              <strong>${escapeHtml(exam.course)} — ${escapeHtml(exam.title)}</strong>
+              ${exam.questions.map((question, index) => `
+                <div style="margin-top:8px;font-size:12px">
+                  <div><strong>${index + 1}. ${escapeHtml(question.question)}</strong></div>
+                  <div style="color:#687184">${question.options.map((option, optionIndex) =>
+                    `${optionIndex === Number(question.correct) ? "✓ " : ""}${escapeHtml(option)}`
+                  ).join(" | ")}</div>
+                  <div style="color:#17633a;font-weight:800">الإجابة الصحيحة: ${escapeHtml(question.options[Number(question.correct)])}</div>
+                </div>
+              `).join("")}
+            </div>`).join("")
+          : '<p style="color:#888;font-size:12px">لا توجد نماذج امتحانات بعد.</p>';
         return;
       }
       const grid = document.getElementById("studentExams");
@@ -721,6 +900,9 @@
     function startExam(examId) {
       const ex = exams.find(e => e.id === examId);
       if (!ex) return;
+      if (submissions.some(submission => submission.examId === examId && submission.studentId === current.id)) {
+        return notify("لقد سلّمت هذا الامتحان مسبقًا.");
+      }
       const grid = document.getElementById("studentExams");
       grid.innerHTML = `<div class="panel" style="grid-column:1/-1"><h3>${ex.title}</h3>
         ${ex.questions.map((q,i)=>`<div style="padding:12px 0;border-bottom:1px solid #eee"><strong>${i+1}. ${q.question}</strong>${q.options.map((o,j)=>`<label style="display:block;margin-top:7px;font-size:13px"><input type="radio" name="q${i}" value="${j}"> ${o}</label>`).join("")}</div>`).join("")}
