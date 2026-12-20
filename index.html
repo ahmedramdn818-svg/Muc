@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>جامعة مايو - بوابة المقررات</title>
+  <meta name="theme-color" content="#811a21" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --burgundy: #811a21;
+      --burgundy-dark: #5d1117;
+      --burgundy-light: #f6ecec;
+      --ink: #1f2937;
+      --muted: #687184;
+      --line: #e8e6e6;
+      --cream: #fbfaf8;
+      --green: #2c7a52;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Cairo", sans-serif; color: var(--ink); background: #f5f5f3; }
+    button, input, select, textarea { font-family: inherit; }
+    button { cursor: pointer; }
+    .hidden { display: none !important; }
+
+    .brand-mark {
+      width: 62px; height: 62px; flex: 0 0 62px;
+      position: relative; display: grid; place-items: center;
+      color: white; background: var(--burgundy);
+      border: 2px solid rgba(255,255,255,.78);
+      border-radius: 14px 14px 26px 26px;
+      box-shadow: 0 10px 24px rgba(93,17,23,.18);
+    }
+    .brand-mark::before {
+      content: ""; position: absolute; top: -7px; width: 43px; height: 13px;
+      border: 2px solid rgba(255,255,255,.78); border-bottom: 0;
+      border-radius: 50% 50% 0 0;
+    }
+    .brand-mark span { font-family: Georgia, serif; font-size: 30px; letter-spacing: -5px; margin-left: 4px; }
+    .brand-mark small { position: absolute; bottom: 8px; font-size: 8px; letter-spacing: 2px; }
+
+    #loginView {
+      min-height: 100vh; display: grid; grid-template-columns: 1.12fr .88fr;
+      background: var(--cream);
+    }
+    .login-art {
+      min-height: 100vh; position: relative; overflow: hidden;
+      background:
+        linear-gradient(145deg, rgba(93,17,23,.08), rgba(129,26,33,.94)),
+        url("https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1600&q=85") center/cover;
+    }
+    .login-art::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(90deg, rgba(40,7,10,.38), transparent 70%);
+    }
+    .art-brand {
+      position: absolute; z-index: 2; right: 48px; bottom: 44px;
+      display: flex; align-items: center; gap: 18px; color: white;
+      text-shadow: 0 3px 14px rgba(0,0,0,.25);
+    }
+    .art-brand h1 { margin: 0; font-size: clamp(20px, 3vw, 36px); line-height: 1.15; }
+    .art-brand p { margin: 7px 0 0; font-size: 13px; opacity: .85; }
+    .login-panel { display: grid; place-items: center; padding: 48px; }
+    .login-card { width: min(420px, 100%); }
+    .login-card .top-brand { display: flex; align-items: center; gap: 14px; margin-bottom: 46px; }
+    .login-card .top-brand .brand-mark { width: 52px; height: 52px; flex-basis: 52px; }
+    .top-brand strong { display: block; color: var(--burgundy); font-size: 18px; }
+    .top-brand span { color: var(--muted); font-size: 12px; }
+    .login-card h2 { margin: 0 0 8px; font-size: 30px; }
+    .login-card > p { margin: 0 0 28px; color: var(--muted); font-size: 14px; }
+    .field { margin-bottom: 16px; }
+    .field label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 800; }
+    .field input {
+      width: 100%; height: 52px; border: 1px solid #dadada; border-radius: 12px;
+      background: white; padding: 0 16px; outline: none; transition: .2s;
+    }
+    .field input:focus { border-color: var(--burgundy); box-shadow: 0 0 0 4px var(--burgundy-light); }
+    .primary {
+      width: 100%; height: 52px; border: 0; border-radius: 12px;
+      background: var(--burgundy); color: white; font-weight: 800;
+      box-shadow: 0 12px 24px rgba(129,26,33,.18);
+    }
+    .primary:hover { background: var(--burgundy-dark); }
+    .error { display: none; padding: 10px 12px; background: #fff1f1; color: #9d252c; border-radius: 10px; font-size: 12px; margin: 10px 0; }
+    .demo-ids { margin-top: 18px; color: var(--muted); font-size: 11px; text-align: center; direction: ltr; }
+
+    #appShell { min-height: 100vh; }
+    .app-header {
+      height: 78px; background: white; border-bottom: 1px solid var(--line);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 34px; position: sticky; top: 0; z-index: 20;
+    }
+    .header-brand { display: flex; align-items: center; gap: 12px; }
+    .header-brand .brand-mark { width: 46px; height: 46px; flex-basis: 46px; border-radius: 10px 10px 19px 19px; }
+    .header-brand .brand-mark span { font-size: 22px; }
+    .header-brand .brand-mark::before { width: 32px; height: 9px; top: -5px; }
+    .header-brand strong { display: block; color: var(--burgundy); }
+    .header-brand span { display: block; color: var(--muted); font-size: 11px; }
+    .user-chip { display: flex; align-items: center; gap: 10px; }
+    .avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--burgundy-light); color: var(--burgundy); display: grid; place-items: center; font-weight: 800; }
+    .logout { border: 0; background: transparent; color: #8b3036; font-weight: 700; padding: 8px; }
+
+    .app-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: calc(100vh - 78px); }
+    .sidebar { background: white; border-left: 1px solid var(--line); padding: 24px 14px; }
+    .nav-btn {
+      width: 100%; border: 0; background: transparent; border-radius: 10px;
+      padding: 12px 14px; margin-bottom: 5px; color: #687184;
+      display: flex; align-items: center; gap: 11px; text-align: right; font-weight: 700;
+    }
+    .nav-btn.active { background: var(--burgundy-light); color: var(--burgundy); }
+    .nav-icon { width: 30px; height: 30px; border-radius: 8px; background: #f2f2f0; display: grid; place-items: center; font-size: 15px; }
+    .nav-btn.active .nav-icon { background: white; }
+    main.app-main { padding: 30px; min-width: 0; }
+    .page-head { display: flex; align-items: end; justify-content: space-between; margin-bottom: 22px; }
+    .page-head h2 { margin: 0 0 4px; font-size: 24px; }
+    .page-head p { margin: 0; color: var(--muted); font-size: 13px; }
+
+    .toolbar { display: flex; gap: 10px; margin-bottom: 18px; }
+    .toolbar input, .toolbar select, .panel input, .panel select, .panel textarea {
+      border: 1px solid var(--line); border-radius: 10px; background: white; padding: 11px 13px; outline: none;
+    }
+    .toolbar input { flex: 1; }
+    .grid-cards { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 16px; }
+    .card { background: white; border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+    .card:hover { border-color: #d3c2c3; box-shadow: 0 12px 30px rgba(55,35,35,.06); }
+    .card-label { display: inline-block; font-size: 11px; font-weight: 800; color: var(--burgundy); background: var(--burgundy-light); border-radius: 20px; padding: 5px 9px; }
+    .card h3 { margin: 12px 0 6px; font-size: 17px; }
+    .card .doctor { color: var(--burgundy); font-size: 12px; font-weight: 700; }
+    .card p { color: var(--muted); font-size: 12px; line-height: 1.8; }
+    .card-actions { border-top: 1px solid #f0eeee; margin-top: 14px; padding-top: 12px; display: flex; gap: 8px; }
+    .small-btn { border: 0; border-radius: 9px; background: var(--burgundy); color: white; font-weight: 800; font-size: 12px; padding: 9px 12px; text-decoration: none; text-align: center; }
+    .small-btn.light { background: #f1f1ef; color: var(--ink); }
+    .panel { background: white; border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+    .panel h3 { margin: 0 0 16px; }
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .panel input, .panel select, .panel textarea { width: 100%; margin-bottom: 10px; }
+    .stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin-bottom: 16px; }
+    .stat { background: white; border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+    .stat strong { display: block; font-size: 24px; color: var(--burgundy); }
+    .stat span { color: var(--muted); font-size: 12px; }
+    .qr-wrap { min-height: 280px; display: grid; place-items: center; background: #2a1b1d; border-radius: 12px; color: white; text-align: center; }
+    #qrcode { background: white; padding: 10px; border-radius: 10px; }
+    .list-item { display:flex; justify-content:space-between; align-items:center; gap:8px; border-bottom:1px solid #efeeee; padding:10px 0; font-size:13px; }
+    .list-item:last-child { border-bottom:0; }
+    .toast { position: fixed; left: 24px; bottom: 24px; z-index: 50; background: #252525; color:white; border-radius:10px; padding:12px 16px; font-size:13px; box-shadow:0 10px 30px rgba(0,0,0,.18); }
+
+    @media (max-width: 980px) {
+      #loginView { grid-template-columns: 1fr; }
+      .login-art { display: none; }
+      .login-panel { min-height: 100vh; padding: 24px; }
+      .app-layout { grid-template-columns: 76px minmax(0,1fr); }
+      .sidebar { padding: 18px 8px; }
+      .nav-btn { justify-content: center; padding: 10px; }
+      .nav-btn span:last-child { display:none; }
+      .grid-cards { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    }
+    @media (max-width: 640px) {
+      .app-header { height: 68px; padding: 0 14px; }
+      .header-brand span { display:none; }
+      .user-chip div:not(.avatar) { display:none; }
+      .app-layout { grid-template-columns: 1fr; }
+      .sidebar { position: fixed; bottom: 0; right: 0; left: 0; z-index:30; height:68px; border-left:0; border-top:1px solid var(--line); display:flex; padding:8px; }
+      .nav-btn { flex:1; margin:0; }
+      main.app-main { padding:18px 14px 86px; }
+      .grid-cards, .split, .stats { grid-template-columns:1fr; }
+      .toolbar { flex-direction:column; }
+    }
+  </style>
+</head>
+<body>
+  <section id="loginView">
+    <div class="login-panel">
+      <div class="login-card">
+        <div class="top-brand">
+          <div class="brand-mark"><span>MU</span><small>MUC</small></div>
+          <div><strong>MAY UNIVERSITY</strong><span>IN CAIRO</span></div>
+        </div>
+        <h2>مرحباً بك في بوابة المقررات</h2>
+        <p>سجل دخولك باستخدام الاسم والرقم الجامعي</p>
+        <form id="loginForm">
+          <div class="field">
+            <label for="loginName">الاسم الكامل</label>
+            <input id="loginName" required placeholder="مثال: د. أحمد حسن" autocomplete="name">
+          </div>
+          <div class="field">
+            <label for="loginId">الرقم التعريفي</label>
+            <input id="loginId" required placeholder="DOC101 أو STU2026" dir="ltr" autocomplete="username">
+          </div>
+          <div id="loginError" class="error"></div>
+          <button class="primary" type="submit">تسجيل الدخول</button>
+        </form>
+        <div class="demo-ids">Demo: DOC101 | STU2026</div>
+      </div>
+    </div>
+    <aside class="login-art">
+      <div class="art-brand">
+        <div class="brand-mark"><span>MU</span><small>MUC</small></div>
+        <div><h1>MAY UNIVERSITY<br>IN CAIRO</h1><p>بوابة التعليم الجامعي</p></div>
+      </div>
+    </aside>
+  </section>
+
+  <section id="appShell" class="hidden">
+    <header class="app-header">
+      <div class="header-brand">
+        <div class="brand-mark"><span>MU</span><small>MUC</small></div>
+        <div><strong>MAY UNIVERSITY</strong><span>IN CAIRO</span></div>
+      </div>
+      <div class="user-chip">
+        <div class="avatar" id="avatarText">م</div>
+        <div><strong id="headerName"></strong><br><span id="headerRole" style="color:#777;font-size:11px"></span></div>
+        <button class="logout" onclick="logout()">خروج</button>
+      </div>
+    </header>
+
+    <div class="app-layout">
+      <nav class="sidebar">
+        <button class="nav-btn active" data-page="lectures" onclick="showPage('lectures')"><span class="nav-icon">▦</span><span>المحاضرات</span></button>
+        <button class="nav-btn" data-page="attendance" onclick="showPage('attendance')"><span class="nav-icon">⌁</span><span>الغياب</span></button>
+        <button class="nav-btn" data-page="exams" onclick="showPage('exams')"><span class="nav-icon">✓</span><span>الامتحانات</span></button>
+      </nav>
+      <main class="app-main">
+        <section id="pageLectures">
+          <div class="page-head"><div><h2>المحاضرات والمواد</h2><p>جميع المحاضرات والملفات الخاصة بالمقررات</p></div></div>
+          <div id="doctorLectureTools" class="panel hidden" style="margin-bottom:16px">
+            <h3>إضافة محاضرة</h3>
+            <div class="form-row">
+              <input id="lecCourse" placeholder="اسم المقرر">
+              <input id="lecTitle" placeholder="عنوان المحاضرة">
+            </div>
+            <input id="lecUrl" placeholder="رابط الملف أو الفيديو" dir="ltr">
+            <textarea id="lecDesc" rows="2" placeholder="وصف المحاضرة"></textarea>
+            <button class="small-btn" onclick="addLecture()">نشر المحاضرة</button>
+          </div>
+          <div class="toolbar"><input id="lecSearch" oninput="renderLectures()" placeholder="ابحث في المحاضرات أو المقررات"><select id="lecFilter" onchange="renderLectures()"><option value="all">جميع المقررات</option></select></div>
+          <div id="lecturesGrid" class="grid-cards"></div>
+        </section>
+
+        <section id="pageAttendance" class="hidden">
+          <div class="page-head"><div><h2>الغياب والحضور</h2><p id="attendanceSubtitle">إدارة تسجيل حضور الطلاب</p></div></div>
+          <div id="doctorAttendance" class="split hidden">
+            <div class="panel">
+              <h3>إنشاء جلسة حضور</h3>
+              <input id="attCourse" placeholder="اسم المقرر">
+              <select id="attInterval"><option value="15">تحديث الرمز كل 15 ثانية</option><option value="30">كل 30 ثانية</option><option value="60">كل دقيقة</option></select>
+              <button class="small-btn" onclick="startSession()">بدء جلسة الحضور</button>
+              <div id="qrArea" class="qr-wrap hidden"><div><div id="qrcode"></div><p id="qrInfo"></p></div></div>
+            </div>
+            <div class="panel">
+              <h3>حضور الجلسة الحالية</h3>
+              <div id="attendanceList"></div>
+            </div>
+          </div>
+          <div id="studentAttendance" class="panel hidden">
+            <h3>تسجيل حضوري</h3>
+            <div class="form-row"><input id="stuSession" placeholder="رقم الجلسة"><input id="stuToken" placeholder="الرمز المؤقت"></div>
+            <button class="small-btn" onclick="checkIn()">تأكيد الحضور</button>
+            <div id="myAttendance" style="margin-top:14px"></div>
+          </div>
+        </section>
+
+        <section id="pageExams" class="hidden">
+          <div class="page-head"><div><h2>الامتحانات والدرجات</h2><p id="examSubtitle">قائمة الامتحانات المتاحة</p></div></div>
+          <div id="doctorExams" class="hidden split">
+            <div class="panel">
+              <h3>إنشاء امتحان</h3>
+              <input id="examCourse" placeholder="اسم المقرر">
+              <input id="examTitle" placeholder="عنوان الامتحان">
+              <input id="examDuration" type="number" min="1" value="15" placeholder="المدة بالدقائق">
+              <textarea id="examQuestions" rows="7" placeholder="اكتب كل سؤال بهذه الصيغة:&#10;السؤال | اختيار1 | اختيار2 | اختيار3 | اختيار4 | الإجابة الصحيحة (رقم من 1 إلى 4)"></textarea>
+              <button class="small-btn" onclick="addExam()">نشر الامتحان</button>
+            </div>
+            <div class="panel"><h3>النتائج</h3><div id="gradesList"></div></div>
+          </div>
+          <div id="studentExams" class="grid-cards"></div>
+        </section>
+      </main>
+    </div>
+  </section>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script>
+    const users = [
+      { id:"DOC101", name:"د. أحمد حسن", role:"doctor", dept:"علوم الحاسب" },
+      { id:"DOC102", name:"د. سارة محمود", role:"doctor", dept:"إدارة الأعمال" },
+      { id:"STU2026", name:"محمود علي", role:"student", dept:"هندسة البرمجيات" },
+      { id:"STU2027", name:"سارة طارق", role:"student", dept:"نظم المعلومات" }
+    ];
+    let current = null;
+    let lectures = JSON.parse(localStorage.getItem("mucLectures") || "[]");
+    let sessions = JSON.parse(localStorage.getItem("mucSessions") || "[]");
+    let logs = JSON.parse(localStorage.getItem("mucLogs") || "[]");
+    let exams = JSON.parse(localStorage.getItem("mucExams") || "[]");
+    let submissions = JSON.parse(localStorage.getItem("mucSubmissions") || "[]");
+    let activeSession = null;
+    let qrTimer = null;
+
+    if (!lectures.length) {
+      lectures = [
+        { id:"l1", course:"معمارية الحاسب", title:"المحاضرة الأولى: مقدمة المعالج", doctor:"د. أحمد حسن", desc:"مقدمة في تنظيم المعالج وخرائط الذاكرة.", url:"https://example.com" },
+        { id:"l2", course:"تحليل نظم المعلومات", title:"نمذجة العمليات", doctor:"د. سارة محمود", desc:"شرح نماذج البيانات وتحليل متطلبات النظام.", url:"" }
+      ];
+    }
+
+    function notify(message) {
+      const el = document.getElementById("toast");
+      el.textContent = message; el.classList.remove("hidden");
+      clearTimeout(notify.t); notify.t = setTimeout(() => el.classList.add("hidden"), 3000);
+    }
+    function save() {
+      localStorage.setItem("mucLectures", JSON.stringify(lectures));
+      localStorage.setItem("mucSessions", JSON.stringify(sessions));
+      localStorage.setItem("mucLogs", JSON.stringify(logs));
+      localStorage.setItem("mucExams", JSON.stringify(exams));
+      localStorage.setItem("mucSubmissions", JSON.stringify(submissions));
+    }
+    document.getElementById("loginForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const name = document.getElementById("loginName").value.trim();
+      const id = document.getElementById("loginId").value.trim().toUpperCase();
+      current = users.find(u => u.id === id && u.name === name);
+      if (!current) {
+        const err = document.getElementById("loginError");
+        err.textContent = "الاسم أو الرقم التعريفي غير مسجل.";
+        err.style.display = "block"; return;
+      }
+      openApp();
+    });
+    function openApp() {
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("appShell").classList.remove("hidden");
+      document.getElementById("headerName").textContent = current.name;
+      document.getElementById("headerRole").textContent = current.role === "doctor" ? "دكتور - " + current.dept : "طالب - " + current.dept;
+      document.getElementById("avatarText").textContent = current.name.replace(/د\.\s*/, "").charAt(0);
+      const doctor = current.role === "doctor";
+      document.getElementById("doctorLectureTools").classList.toggle("hidden", !doctor);
+      document.getElementById("doctorAttendance").classList.toggle("hidden", !doctor);
+      document.getElementById("studentAttendance").classList.toggle("hidden", doctor);
+      document.getElementById("doctorExams").classList.toggle("hidden", !doctor);
+      document.getElementById("studentExams").classList.toggle("hidden", doctor);
+      renderLectures();
+      renderAttendance();
+      renderExams();
+      showPage("lectures");
+    }
+    function logout() {
+      clearInterval(qrTimer);
+      activeSession = null; current = null;
+      document.getElementById("appShell").classList.add("hidden");
+      document.getElementById("loginView").classList.remove("hidden");
+      document.getElementById("loginForm").reset();
+    }
+    function showPage(page) {
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.page === page));
+      document.querySelector("#pageLectures").classList.toggle("hidden", page !== "lectures");
+      document.querySelector("#pageAttendance").classList.toggle("hidden", page !== "attendance");
+      document.querySelector("#pageExams").classList.toggle("hidden", page !== "exams");
+    }
+
+    function renderLectures() {
+      const query = document.getElementById("lecSearch").value.trim().toLowerCase();
+      const filter = document.getElementById("lecFilter").value;
+      const courses = [...new Set(lectures.map(l => l.course))];
+      document.getElementById("lecFilter").innerHTML = '<option value="all">جميع المقررات</option>' + courses.map(c => `<option ${filter === c ? "selected" : ""}>${c}</option>`).join("");
+      const list = lectures.filter(l => (filter === "all" || l.course === filter) && (!query || `${l.title} ${l.course} ${l.doctor}`.toLowerCase().includes(query)));
+      document.getElementById("lecturesGrid").innerHTML = list.length ? list.map(l => `
+        <article class="card"><span class="card-label">${l.course}</span><h3>${l.title}</h3>
+        <div class="doctor">${l.doctor}</div><p>${l.desc || "محاضرة أكاديمية للمقرر."}</p>
+        <div class="card-actions">${l.url ? `<a class="small-btn" href="${l.url}" target="_blank">فتح المحاضرة</a>` : `<span class="small-btn light">لا يوجد ملف مرفق</span>`}</div></article>`).join("") : '<div class="panel">لا توجد محاضرات مطابقة للبحث.</div>';
+    }
+    function addLecture() {
+      const course = document.getElementById("lecCourse").value.trim();
+      const title = document.getElementById("lecTitle").value.trim();
+      const url = document.getElementById("lecUrl").value.trim();
+      const desc = document.getElementById("lecDesc").value.trim();
+      if (!course || !title) return notify("أدخل اسم المقرر وعنوان المحاضرة");
+      lectures.unshift({ id:"l"+Date.now(), course, title, doctor:current.name, desc, url });
+      save(); renderLectures(); document.getElementById("lecCourse").value = ""; document.getElementById("lecTitle").value = ""; document.getElementById("lecUrl").value = ""; document.getElementById("lecDesc").value = "";
+      notify("تم نشر المحاضرة");
+    }
+
+    function genToken() { return String(Math.floor(100000 + Math.random()*900000)); }
+    function startSession() {
+      const course = document.getElementById("attCourse").value.trim() || "مقرر عام";
+      const interval = Number(document.getElementById("attInterval").value);
+      activeSession = { id:"SES-"+Date.now().toString().slice(-6), course, interval, token:genToken(), expires:Date.now()+interval*1000 };
+      sessions.unshift(activeSession); save(); renderAttendance(); drawQr();
+    }
+    function drawQr() {
+      if (!activeSession) return;
+      document.getElementById("qrArea").classList.remove("hidden");
+      document.getElementById("qrcode").innerHTML = "";
+      if (typeof QRCode !== "undefined") new QRCode(document.getElementById("qrcode"), { text:JSON.stringify({session:activeSession.id,token:activeSession.token}), width:180, height:180 });
+      document.getElementById("qrInfo").innerHTML = `الجلسة: ${activeSession.id}<br>الرمز: ${activeSession.token}`;
+      clearInterval(qrTimer);
+      qrTimer = setInterval(() => {
+        if (Date.now() >= activeSession.expires) {
+          activeSession.token = genToken(); activeSession.expires = Date.now()+activeSession.interval*1000; save(); drawQr();
+        }
+      }, 500);
+    }
+    function checkIn() {
+      const sessionId = document.getElementById("stuSession").value.trim();
+      const token = document.getElementById("stuToken").value.trim();
+      const session = sessions.find(s => s.id === sessionId);
+      if (!session) return notify("رقم الجلسة غير صحيح");
+      if (session.token !== token || Date.now() > session.expires) return notify("الرمز غير صحيح أو انتهت صلاحيته");
+      if (logs.some(l => l.sessionId === sessionId && l.studentId === current.id)) return notify("تم تسجيل حضورك مسبقاً");
+      logs.unshift({ sessionId, course:session.course, studentId:current.id, studentName:current.name, time:new Date().toLocaleTimeString("ar-EG") });
+      save(); renderAttendance(); notify("تم تسجيل الحضور بنجاح");
+    }
+    function renderAttendance() {
+      if (current.role === "doctor") {
+        const list = activeSession ? logs.filter(l => l.sessionId === activeSession.id) : [];
+        document.getElementById("attendanceList").innerHTML = list.length ? list.map(l => `<div class="list-item"><strong>${l.studentName}</strong><span>${l.time}</span></div>`).join("") : '<p style="color:#888;font-size:13px">لا يوجد حضور مسجل بعد.</p>';
+      } else {
+        const mine = logs.filter(l => l.studentId === current.id);
+        document.getElementById("myAttendance").innerHTML = mine.length ? mine.map(l => `<div class="list-item"><span>${l.course}</span><strong>${l.time}</strong></div>`).join("") : '<p style="color:#888;font-size:13px">لم يتم تسجيل حضور لك بعد.</p>';
+      }
+    }
+
+    function addExam() {
+      const course = document.getElementById("examCourse").value.trim();
+      const title = document.getElementById("examTitle").value.trim();
+      const duration = Number(document.getElementById("examDuration").value || 15);
+      const lines = document.getElementById("examQuestions").value.trim().split("\n").filter(Boolean);
+      if (!course || !title || !lines.length) return notify("أكمل بيانات الامتحان والأسئلة");
+      const questions = lines.map(line => {
+        const p = line.split("|").map(x => x.trim());
+        return { question:p[0], options:p.slice(1,5), correct:Number(p[5])-1 };
+      }).filter(q => q.question && q.options.length === 4);
+      if (!questions.length) return notify("صيغة الأسئلة غير صحيحة");
+      exams.unshift({ id:"EX-"+Date.now(), course, title, duration, doctor:current.name, questions });
+      save(); renderExams(); notify("تم نشر الامتحان");
+    }
+    function renderExams() {
+      if (current.role === "doctor") {
+        document.getElementById("gradesList").innerHTML = submissions.length ? submissions.map(s => `<div class="list-item"><strong>${s.studentName}</strong><span>${s.score}/${s.total}</span></div>`).join("") : '<p style="color:#888;font-size:13px">لا توجد تسليمات بعد.</p>';
+        return;
+      }
+      const grid = document.getElementById("studentExams");
+      grid.innerHTML = exams.length ? exams.map(ex => {
+        const done = submissions.some(s => s.examId === ex.id && s.studentId === current.id);
+        return `<article class="card"><span class="card-label">${ex.course}</span><h3>${ex.title}</h3><p>المدة: ${ex.duration} دقيقة • ${ex.questions.length} أسئلة</p>
+        ${done ? '<div class="card-actions"><span class="small-btn light">تم التسليم</span></div>' : `<div class="card-actions"><button class="small-btn" onclick="startExam('${ex.id}')">بدء الامتحان</button></div>`}</article>`;
+      }).join("") : '<div class="panel">لا توجد امتحانات متاحة حالياً.</div>';
+    }
+    function startExam(examId) {
+      const ex = exams.find(e => e.id === examId);
+      if (!ex) return;
+      const grid = document.getElementById("studentExams");
+      grid.innerHTML = `<div class="panel" style="grid-column:1/-1"><h3>${ex.title}</h3>
+        ${ex.questions.map((q,i)=>`<div style="padding:12px 0;border-bottom:1px solid #eee"><strong>${i+1}. ${q.question}</strong>${q.options.map((o,j)=>`<label style="display:block;margin-top:7px;font-size:13px"><input type="radio" name="q${i}" value="${j}"> ${o}</label>`).join("")}</div>`).join("")}
+        <button class="small-btn" style="margin-top:14px" onclick="submitExam('${examId}')">تسليم الامتحان</button></div>`;
+    }
+    function submitExam(examId) {
+      const ex = exams.find(e => e.id === examId);
+      let score = 0;
+      ex.questions.forEach((q,i) => {
+        const checked = document.querySelector(`input[name="q${i}"]:checked`);
+        if (checked && Number(checked.value) === q.correct) score++;
+      });
+      submissions.unshift({ examId, studentId:current.id, studentName:current.name, score, total:ex.questions.length });
+      save(); renderExams(); notify("تم تسليم الامتحان");
+    }
+  </script>
+</body>
+</html>
