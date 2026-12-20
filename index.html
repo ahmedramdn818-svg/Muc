@@ -301,15 +301,38 @@
           <div id="studentExams" class="grid-cards"></div>
         </section>
         <section id="pageAdmin" class="hidden">
-          <div class="page-head"><div><h2>لوحة مالك الموقع</h2><p>ملخص تجريبي للبيانات المحفوظة في هذا المتصفح فقط</p></div></div>
+          <div class="page-head"><div><h2>لوحة مالك الموقع</h2><p>إدارة الحسابات والمحتوى التجريبي</p></div></div>
           <div class="stats">
             <div class="stat"><strong id="ownerLectureCount">0</strong><span>محاضرة</span></div>
             <div class="stat"><strong id="ownerSessionCount">0</strong><span>جلسة حضور</span></div>
             <div class="stat"><strong id="ownerExamCount">0</strong><span>امتحان</span></div>
           </div>
           <div class="panel">
-            <h3>حساب المالك التجريبي</h3>
-            <p style="color:#687184;font-size:13px;line-height:1.9;margin:0">أنت مسجّل بصلاحية المالك التجريبية. الموقع الحالي لا يستخدم تسجيل دخول آمن أو قاعدة بيانات مشتركة؛ أي زائر يستطيع استخدام بيانات الدخول التجريبية، والبيانات تظهر فقط في متصفح هذا الجهاز. لا تستخدمه لإدارة معلومات حقيقية أو سرية.</p>
+            <h3>إضافة حساب طالب أو دكتور</h3>
+            <form id="ownerUserForm" class="form-row">
+              <input id="ownerUserName" required maxlength="100" placeholder="الاسم التجريبي">
+              <input id="ownerUserId" required maxlength="32" placeholder="الرقم التعريفي (ID)" dir="ltr">
+              <select id="ownerUserRole"><option value="student">طالب</option><option value="doctor">دكتور</option></select>
+              <input id="ownerUserDept" maxlength="80" placeholder="القسم أو التخصص">
+              <button class="small-btn" type="submit">إضافة الحساب</button>
+            </form>
+            <p style="color:#687184;font-size:11px;line-height:1.8;margin:4px 0 0">أضف حسابات وهمية للاختبار فقط. استخدم الاسم والـ ID نفسيهما عند تسجيل الدخول.</p>
+          </div>
+          <div class="panel" style="margin-top:16px">
+            <h3>الحسابات التجريبية</h3>
+            <div id="ownerUsersList"></div>
+          </div>
+          <div class="split" style="margin-top:16px">
+            <div class="panel"><h3>إدارة المحاضرات</h3><div id="ownerLecturesList"></div></div>
+            <div class="panel"><h3>إدارة الامتحانات</h3><div id="ownerExamsList"></div></div>
+          </div>
+          <div class="panel" style="margin-top:16px">
+            <h3>جلسات الحضور</h3>
+            <div id="ownerSessionsList"></div>
+          </div>
+          <div class="panel" style="margin-top:16px">
+            <h3>حدود النسخة التجريبية</h3>
+            <p style="color:#687184;font-size:13px;line-height:1.9;margin:0">الحسابات والسجلات محفوظة في هذا المتصفح فقط. مرفقات المحاضرات موجودة على الجهاز الذي رُفعت منه ولا تنتقل للطلاب. لوحة المالك لا توفر تحكمًا آمنًا أو مزامنة بين الأجهزة؛ لا تستخدمها لبيانات حقيقية.</p>
           </div>
         </section>
       </main>
@@ -325,13 +348,14 @@
     const supabaseClient = window.supabase
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
       : null;
-    const users = [
+    const seedUsers = [
       { id:"DOC101", name:"د. أحمد حسن", role:"doctor", dept:"علوم الحاسب" },
       { id:"DOC102", name:"د. سارة محمود", role:"doctor", dept:"إدارة الأعمال" },
       { id:"STU2028", name:"طالب تجريبي", role:"student", dept:"طالب" },
       { id:"STU2026", name:"محمود علي", role:"student", dept:"هندسة البرمجيات" },
       { id:"STU2027", name:"سارة طارق", role:"student", dept:"نظم المعلومات" }
     ];
+    let users = JSON.parse(localStorage.getItem("mucDemoUsers") || JSON.stringify(seedUsers));
     let current = null;
     let lectures = JSON.parse(localStorage.getItem("mucLectures") || "[]");
     let sessions = JSON.parse(localStorage.getItem("mucSessions") || "[]");
@@ -390,6 +414,7 @@
       clearTimeout(notify.t); notify.t = setTimeout(() => el.classList.add("hidden"), 3000);
     }
     function save() {
+      localStorage.setItem("mucDemoUsers", JSON.stringify(users));
       localStorage.setItem("mucLectures", JSON.stringify(lectures));
       localStorage.setItem("mucSessions", JSON.stringify(sessions));
       localStorage.setItem("mucLogs", JSON.stringify(logs));
@@ -660,6 +685,82 @@
       document.getElementById("ownerLectureCount").textContent = lectures.length;
       document.getElementById("ownerSessionCount").textContent = sessions.length;
       document.getElementById("ownerExamCount").textContent = exams.length;
+      document.getElementById("ownerUsersList").innerHTML = users.length
+        ? users.map(user => `<div class="list-item"><span><strong>${escapeHtml(user.name)}</strong> <span dir="ltr">${escapeHtml(user.id)}</span> · ${user.role === "doctor" ? "دكتور" : "طالب"}${user.dept ? ` · ${escapeHtml(user.dept)}` : ""}</span><button class="small-btn light" onclick="deleteDemoUser('${escapeHtml(user.id)}')">حذف</button></div>`).join("")
+        : '<p style="color:#888;font-size:13px">لا توجد حسابات تجريبية.</p>';
+      document.getElementById("ownerLecturesList").innerHTML = lectures.length
+        ? lectures.map(lecture => `<div class="list-item"><span>${escapeHtml(lecture.course)} — ${escapeHtml(lecture.title)}</span><button class="small-btn light" onclick="deleteDemoLecture('${escapeHtml(lecture.id)}')">حذف</button></div>`).join("")
+        : '<p style="color:#888;font-size:13px">لا توجد محاضرات.</p>';
+      document.getElementById("ownerExamsList").innerHTML = exams.length
+        ? exams.map(exam => `<div class="list-item"><span>${escapeHtml(exam.course)} — ${escapeHtml(exam.title)}</span><button class="small-btn light" onclick="deleteDemoExam('${escapeHtml(exam.id)}')">حذف</button></div>`).join("")
+        : '<p style="color:#888;font-size:13px">لا توجد امتحانات.</p>';
+      document.getElementById("ownerSessionsList").innerHTML = sessions.length
+        ? sessions.map(session => `<div class="list-item"><span>${escapeHtml(session.course)} — ${escapeHtml(session.id)} (${session.active ? "نشطة" : "منتهية"}) · ${logs.filter(log => log.sessionId === session.id).length} حاضر</span>${session.active ? `<button class="small-btn light" onclick="endDemoSession('${escapeHtml(session.id)}')">إنهاء</button>` : ""}</div>`).join("")
+        : '<p style="color:#888;font-size:13px">لا توجد جلسات.</p>';
+    }
+    function ownerOnly() {
+      if (current?.role === "admin") return true;
+      notify("هذا الإجراء مخصص للمالك.");
+      return false;
+    }
+    document.getElementById("ownerUserForm").addEventListener("submit", event => {
+      event.preventDefault();
+      if (!ownerOnly()) return;
+      const name = document.getElementById("ownerUserName").value.trim();
+      const id = document.getElementById("ownerUserId").value.trim().toUpperCase();
+      const role = document.getElementById("ownerUserRole").value;
+      const dept = document.getElementById("ownerUserDept").value.trim() || (role === "doctor" ? "قسم أكاديمي" : "طالب");
+      if (!/^[A-Z0-9_-]{2,32}$/.test(id)) return notify("استخدم ID من 2 إلى 32 حرفًا إنجليزيًا أو رقمًا.");
+      if (users.some(user => user.id === id)) return notify("هذا الـ ID مستخدم بالفعل.");
+      users.push({ id, name, role, dept });
+      save();
+      event.target.reset();
+      renderOwnerDashboard();
+      notify("تمت إضافة الحساب التجريبي.");
+    });
+    function deleteDemoUser(id) {
+      if (!ownerOnly() || !confirm("حذف هذا الحساب التجريبي؟")) return;
+      users = users.filter(user => user.id !== id);
+      save();
+      renderOwnerDashboard();
+      notify("تم حذف الحساب التجريبي.");
+    }
+    function deleteDemoLecture(id) {
+      if (!ownerOnly() || !confirm("حذف هذه المحاضرة؟")) return;
+      const lecture = lectures.find(item => item.id === id);
+      lectures = lectures.filter(item => item.id !== id);
+      if (lecture?.fileId) {
+        openLectureDb().then(db => {
+          const transaction = db.transaction("files", "readwrite");
+          transaction.objectStore("files").delete(lecture.fileId);
+        }).catch(error => notify(error.message || "تعذر حذف ملف المحاضرة من هذا الجهاز."));
+      }
+      save();
+      renderLectures();
+      renderOwnerDashboard();
+      notify("تم حذف المحاضرة.");
+    }
+    function deleteDemoExam(id) {
+      if (!ownerOnly() || !confirm("حذف هذا الامتحان وسجل درجاته؟")) return;
+      exams = exams.filter(exam => exam.id !== id);
+      submissions = submissions.filter(submission => exams.some(exam => exam.id === submission.examId));
+      save();
+      renderExams();
+      renderOwnerDashboard();
+      notify("تم حذف الامتحان ودرجاته.");
+    }
+    function endDemoSession(id) {
+      if (!ownerOnly()) return;
+      const session = sessions.find(item => item.id === id);
+      if (!session) return;
+      session.active = false;
+      if (activeSession?.id === id) {
+        clearInterval(qrTimer);
+        activeSession = session;
+      }
+      save();
+      renderOwnerDashboard();
+      notify("تم إنهاء جلسة الحضور.");
     }
 
     function addExam() {
