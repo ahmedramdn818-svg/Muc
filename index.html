@@ -187,12 +187,12 @@
           </div>
           <div class="field">
             <label for="loginId">الرقم التعريفي</label>
-            <input id="loginId" required placeholder="DOC101 أو STU2026" dir="ltr" autocomplete="username">
+            <input id="loginId" required placeholder="DOC101 أو STU2026 أو OWNER2026" dir="ltr" autocomplete="username">
           </div>
           <div id="loginError" class="error"></div>
           <button class="primary" type="submit">تسجيل الدخول</button>
         </form>
-        <div class="demo-ids">Demo: DOC101 | STU2026</div>
+        <div class="demo-ids">Demo: DOC101 | STU2026 | OWNER2026</div>
       </div>
     </div>
     <aside class="login-art">
@@ -221,6 +221,7 @@
         <button class="nav-btn active" data-page="lectures" onclick="showPage('lectures')"><span class="nav-icon">▦</span><span>المحاضرات</span></button>
         <button class="nav-btn" data-page="attendance" onclick="showPage('attendance')"><span class="nav-icon">⌁</span><span>الغياب</span></button>
         <button class="nav-btn" data-page="exams" onclick="showPage('exams')"><span class="nav-icon">✓</span><span>الامتحانات</span></button>
+        <button id="ownerNav" class="nav-btn hidden" data-page="admin" onclick="showPage('admin')"><span class="nav-icon">⚙</span><span>لوحة المالك</span></button>
       </nav>
       <main class="app-main">
         <section id="pageLectures">
@@ -277,6 +278,18 @@
           </div>
           <div id="studentExams" class="grid-cards"></div>
         </section>
+        <section id="pageAdmin" class="hidden">
+          <div class="page-head"><div><h2>لوحة مالك الموقع</h2><p>ملخص تجريبي للبيانات المحفوظة في هذا المتصفح فقط</p></div></div>
+          <div class="stats">
+            <div class="stat"><strong id="ownerLectureCount">0</strong><span>محاضرة</span></div>
+            <div class="stat"><strong id="ownerSessionCount">0</strong><span>جلسة حضور</span></div>
+            <div class="stat"><strong id="ownerExamCount">0</strong><span>امتحان</span></div>
+          </div>
+          <div class="panel">
+            <h3>حساب المالك التجريبي</h3>
+            <p style="color:#687184;font-size:13px;line-height:1.9;margin:0">أنت مسجّل بصلاحية المالك التجريبية. الموقع الحالي لا يستخدم تسجيل دخول آمن أو قاعدة بيانات مشتركة؛ أي زائر يستطيع استخدام بيانات الدخول التجريبية، والبيانات تظهر فقط في متصفح هذا الجهاز. لا تستخدمه لإدارة معلومات حقيقية أو سرية.</p>
+          </div>
+        </section>
       </main>
     </div>
   </section>
@@ -285,6 +298,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script>
     const users = [
+      { id:"OWNER2026", name:"مالك الموقع", role:"admin", dept:"إدارة المنصة" },
       { id:"DOC101", name:"د. أحمد حسن", role:"doctor", dept:"علوم الحاسب" },
       { id:"DOC102", name:"د. سارة محمود", role:"doctor", dept:"إدارة الأعمال" },
       { id:"STU2026", name:"محمود علي", role:"student", dept:"هندسة البرمجيات" },
@@ -334,18 +348,23 @@
       document.getElementById("loginView").classList.add("hidden");
       document.getElementById("appShell").classList.remove("hidden");
       document.getElementById("headerName").textContent = current.name;
-      document.getElementById("headerRole").textContent = current.role === "doctor" ? "دكتور - " + current.dept : "طالب - " + current.dept;
+      document.getElementById("headerRole").textContent = current.role === "doctor" ? "دكتور - " + current.dept : current.role === "admin" ? "مالك الموقع" : "طالب - " + current.dept;
       document.getElementById("avatarText").textContent = current.name.replace(/د\.\s*/, "").charAt(0);
       const doctor = current.role === "doctor";
+      const student = current.role === "student";
+      const owner = current.role === "admin";
+      document.getElementById("ownerNav").classList.toggle("hidden", !owner);
+      document.querySelectorAll('.nav-btn[data-page="lectures"], .nav-btn[data-page="attendance"], .nav-btn[data-page="exams"]').forEach(button => button.classList.toggle("hidden", owner));
       document.getElementById("doctorLectureTools").classList.toggle("hidden", !doctor);
       document.getElementById("doctorAttendance").classList.toggle("hidden", !doctor);
-      document.getElementById("studentAttendance").classList.toggle("hidden", doctor);
+      document.getElementById("studentAttendance").classList.toggle("hidden", !student);
       document.getElementById("doctorExams").classList.toggle("hidden", !doctor);
-      document.getElementById("studentExams").classList.toggle("hidden", doctor);
+      document.getElementById("studentExams").classList.toggle("hidden", !student);
       renderLectures();
       renderAttendance();
       renderExams();
-      showPage("lectures");
+      if (owner) renderOwnerDashboard();
+      showPage(owner ? "admin" : "lectures");
     }
     function logout() {
       clearInterval(qrTimer);
@@ -359,6 +378,7 @@
       document.querySelector("#pageLectures").classList.toggle("hidden", page !== "lectures");
       document.querySelector("#pageAttendance").classList.toggle("hidden", page !== "attendance");
       document.querySelector("#pageExams").classList.toggle("hidden", page !== "exams");
+      document.querySelector("#pageAdmin").classList.toggle("hidden", page !== "admin");
     }
 
     function renderLectures() {
@@ -417,10 +437,15 @@
       if (current.role === "doctor") {
         const list = activeSession ? logs.filter(l => l.sessionId === activeSession.id) : [];
         document.getElementById("attendanceList").innerHTML = list.length ? list.map(l => `<div class="list-item"><strong>${l.studentName}</strong><span>${l.time}</span></div>`).join("") : '<p style="color:#888;font-size:13px">لا يوجد حضور مسجل بعد.</p>';
-      } else {
+      } else if (current.role === "student") {
         const mine = logs.filter(l => l.studentId === current.id);
         document.getElementById("myAttendance").innerHTML = mine.length ? mine.map(l => `<div class="list-item"><span>${l.course}</span><strong>${l.time}</strong></div>`).join("") : '<p style="color:#888;font-size:13px">لم يتم تسجيل حضور لك بعد.</p>';
       }
+    }
+    function renderOwnerDashboard() {
+      document.getElementById("ownerLectureCount").textContent = lectures.length;
+      document.getElementById("ownerSessionCount").textContent = sessions.length;
+      document.getElementById("ownerExamCount").textContent = exams.length;
     }
 
     function addExam() {
