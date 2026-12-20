@@ -249,6 +249,9 @@
               <input id="lecTitle" placeholder="عنوان المحاضرة">
             </div>
             <input id="lecUrl" placeholder="رابط الملف أو الفيديو" dir="ltr">
+            <label for="lecFile" style="display:block;font-size:12px;font-weight:700;margin:4px 0 8px">أرفق أي نوع من الملفات</label>
+            <input id="lecFile" type="file" style="width:100%;margin-bottom:8px">
+            <p style="font-size:11px;color:#687184;margin:0 0 10px">الملفات تحفظ تجريبيًا على هذا الجهاز فقط، حسب المساحة المتاحة في المتصفح.</p>
             <textarea id="lecDesc" rows="2" placeholder="وصف المحاضرة"></textarea>
             <button class="small-btn" onclick="addLecture()">نشر المحاضرة</button>
           </div>
@@ -264,7 +267,10 @@
               <input id="attCourse" placeholder="اسم المقرر">
               <select id="attInterval"><option value="15">تحديث الرمز كل 15 ثانية</option><option value="30">كل 30 ثانية</option><option value="60">كل دقيقة</option></select>
               <button class="small-btn" onclick="startSession()">بدء جلسة الحضور</button>
+              <select id="attSessionSelect" onchange="selectAttendanceSession()"><option value="">اختر جلسة</option></select>
+              <button id="stopSessionBtn" class="small-btn light hidden" onclick="stopSession()">إنهاء الجلسة الحالية</button>
               <div id="qrArea" class="qr-wrap hidden"><div><div id="qrcode"></div><p id="qrInfo"></p></div></div>
+              <p style="font-size:11px;color:#687184">للتجربة على نفس الجهاز: سجّل دخول الطلاب واحدًا تلو الآخر وأدخل رقم الجلسة والرمز الظاهرين.</p>
             </div>
             <div class="panel">
               <h3>حضور الجلسة الحالية</h3>
@@ -334,6 +340,42 @@
     let submissions = JSON.parse(localStorage.getItem("mucSubmissions") || "[]");
     let activeSession = null;
     let qrTimer = null;
+    let lectureDbPromise;
+
+    function openLectureDb() {
+      if (!("indexedDB" in window)) return Promise.reject(new Error("المتصفح لا يدعم حفظ الملفات التجريبي."));
+      if (!lectureDbPromise) {
+        lectureDbPromise = new Promise((resolve, reject) => {
+          const request = indexedDB.open("muc-demo-files", 1);
+          request.onupgradeneeded = () => {
+            if (!request.result.objectStoreNames.contains("files")) request.result.createObjectStore("files");
+          };
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error || new Error("تعذر فتح مساحة الملفات."));
+        });
+      }
+      return lectureDbPromise;
+    }
+
+    async function storeLectureFile(id, file) {
+      const db = await openLectureDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction("files", "readwrite");
+        tx.objectStore("files").put(file, id);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error || new Error("تعذر حفظ الملف."));
+        tx.onabort = () => reject(tx.error || new Error("تم إلغاء حفظ الملف."));
+      });
+    }
+
+    async function getLectureFile(id) {
+      const db = await openLectureDb();
+      return new Promise((resolve, reject) => {
+        const request = db.transaction("files", "readonly").objectStore("files").get(id);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error("تعذر قراءة الملف."));
+      });
+    }
 
     if (!lectures.length) {
       lectures = [
@@ -435,6 +477,7 @@
       const doctor = current.role === "doctor";
       const student = current.role === "student";
       const owner = current.role === "admin";
+      if (doctor && !activeSession) activeSession = sessions.find(session => session.active) || null;
       document.getElementById("ownerNav").classList.toggle("hidden", !owner);
       document.querySelectorAll('.nav-btn[data-page="lectures"], .nav-btn[data-page="attendance"], .nav-btn[data-page="exams"]').forEach(button => button.classList.toggle("hidden", owner));
       document.getElementById("doctorLectureTools").classList.toggle("hidden", !doctor);
@@ -444,6 +487,7 @@
       document.getElementById("studentExams").classList.toggle("hidden", !student);
       renderLectures();
       renderAttendance();
+      if (doctor && activeSession?.active) drawQr();
       renderExams();
       if (owner) renderOwnerDashboard();
       showPage(owner ? "admin" : "lectures");
@@ -475,18 +519,64 @@
       document.getElementById("lecFilter").innerHTML = '<option value="all">جميع المقررات</option>' + courses.map(c => `<option ${filter === c ? "selected" : ""}>${c}</option>`).join("");
       const list = lectures.filter(l => (filter === "all" || l.course === filter) && (!query || `${l.title} ${l.course} ${l.doctor}`.toLowerCase().includes(query)));
       document.getElementById("lecturesGrid").innerHTML = list.length ? list.map(l => `
-        <article class="card"><span class="card-label">${l.course}</span><h3>${l.title}</h3>
-        <div class="doctor">${l.doctor}</div><p>${l.desc || "محاضرة أكاديمية للمقرر."}</p>
-        <div class="card-actions">${l.url ? `<a class="small-btn" href="${l.url}" target="_blank">فتح المحاضرة</a>` : `<span class="small-btn light">لا يوجد ملف مرفق</span>`}</div></article>`).join("") : '<div class="panel">لا توجد محاضرات مطابقة للبحث.</div>';
+        <article class="card"><span class="card-label">${escapeHtml(l.course)}</span><h3>${escapeHtml(l.title)}</h3>
+        <div class="doctor">${escapeHtml(l.doctor)}</div><p>${escapeHtml(l.desc || "محاضرة أكاديمية للمقرر.")}</p>
+        <div class="card-actions">
+          ${l.fileId ? `<button class="small-btn" onclick="downloadLectureFile('${l.fileId}')">تحميل ${escapeHtml(l.fileName || "الملف المرفق")}</button>` : ""}
+          ${l.url ? `<a class="small-btn light" href="${safeExternalUrl(l.url)}" target="_blank" rel="noopener noreferrer">فتح الرابط</a>` : ""}
+          ${!l.fileId && !l.url ? `<span class="small-btn light">لا يوجد ملف مرفق</span>` : ""}
+        </div></article>`).join("") : '<div class="panel">لا توجد محاضرات مطابقة للبحث.</div>';
     }
-    function addLecture() {
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, char => ({
+        "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+      })[char]);
+    }
+    function safeExternalUrl(value) {
+      try {
+        const url = new URL(value);
+        return ["https:", "http:"].includes(url.protocol) ? escapeHtml(url.href) : "#";
+      } catch {
+        return "#";
+      }
+    }
+    async function downloadLectureFile(fileId) {
+      try {
+        const file = await getLectureFile(fileId);
+        if (!(file instanceof Blob)) return notify("الملف غير موجود في مساحة هذا المتصفح.");
+        const lecture = lectures.find(item => item.fileId === fileId);
+        const url = URL.createObjectURL(file);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = lecture?.fileName || "lecture-file";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      } catch (error) {
+        notify(error.message || "تعذر تحميل الملف.");
+      }
+    }
+    async function addLecture() {
       const course = document.getElementById("lecCourse").value.trim();
       const title = document.getElementById("lecTitle").value.trim();
       const url = document.getElementById("lecUrl").value.trim();
       const desc = document.getElementById("lecDesc").value.trim();
+      const file = document.getElementById("lecFile").files[0];
       if (!course || !title) return notify("أدخل اسم المقرر وعنوان المحاضرة");
-      lectures.unshift({ id:"l"+Date.now(), course, title, doctor:current.name, desc, url });
+      const lecture = { id:"l"+Date.now(), course, title, doctor:current.name, desc, url };
+      if (file) {
+        lecture.fileId = crypto.randomUUID();
+        lecture.fileName = file.name;
+        try {
+          await storeLectureFile(lecture.fileId, file);
+        } catch (error) {
+          return notify(error.message || "تعذر حفظ الملف على هذا الجهاز.");
+        }
+      }
+      lectures.unshift(lecture);
       save(); renderLectures(); document.getElementById("lecCourse").value = ""; document.getElementById("lecTitle").value = ""; document.getElementById("lecUrl").value = ""; document.getElementById("lecDesc").value = "";
+      document.getElementById("lecFile").value = "";
       notify("تم نشر المحاضرة");
     }
 
@@ -494,17 +584,52 @@
     function startSession() {
       const course = document.getElementById("attCourse").value.trim() || "مقرر عام";
       const interval = Number(document.getElementById("attInterval").value);
-      activeSession = { id:"SES-"+Date.now().toString().slice(-6), course, interval, token:genToken(), expires:Date.now()+interval*1000 };
-      sessions.unshift(activeSession); save(); renderAttendance(); drawQr();
+      activeSession = { id:"SES-"+Date.now().toString().slice(-6), course, interval, token:genToken(), expires:Date.now()+interval*1000, active:true };
+      sessions.unshift(activeSession); save(); renderAttendance(); drawQr(); renderSessionOptions();
+    }
+    function renderSessionOptions() {
+      const select = document.getElementById("attSessionSelect");
+      if (!select) return;
+      const selectedId = activeSession?.id || select.value || sessions[0]?.id;
+      select.innerHTML = '<option value="">اختر جلسة</option>' + sessions.map(session =>
+        `<option value="${escapeHtml(session.id)}">${escapeHtml(session.course)} — ${escapeHtml(session.id)}${session.active ? " (نشطة)" : " (منتهية)"}</option>`
+      ).join("");
+      if (sessions.some(session => session.id === selectedId)) select.value = selectedId;
+    }
+    function selectAttendanceSession() {
+      const session = sessions.find(item => item.id === document.getElementById("attSessionSelect").value);
+      if (!session) return;
+      activeSession = session;
+      clearInterval(qrTimer);
+      if (session.active) drawQr();
+      else {
+        document.getElementById("qrArea").classList.add("hidden");
+        document.getElementById("stopSessionBtn").classList.add("hidden");
+      }
+      renderAttendance();
+    }
+    function stopSession() {
+      if (!activeSession) return;
+      activeSession.active = false;
+      sessions = sessions.map(session => session.id === activeSession.id ? activeSession : session);
+      clearInterval(qrTimer);
+      save();
+      document.getElementById("qrArea").classList.add("hidden");
+      document.getElementById("stopSessionBtn").classList.add("hidden");
+      renderSessionOptions();
+      renderAttendance();
+      notify("تم إنهاء الجلسة");
     }
     function drawQr() {
       if (!activeSession) return;
+      document.getElementById("stopSessionBtn").classList.toggle("hidden", !activeSession.active);
       document.getElementById("qrArea").classList.remove("hidden");
       document.getElementById("qrcode").innerHTML = "";
       if (typeof QRCode !== "undefined") new QRCode(document.getElementById("qrcode"), { text:JSON.stringify({session:activeSession.id,token:activeSession.token}), width:180, height:180 });
       document.getElementById("qrInfo").innerHTML = `الجلسة: ${activeSession.id}<br>الرمز: ${activeSession.token}`;
       clearInterval(qrTimer);
       qrTimer = setInterval(() => {
+        if (!activeSession?.active) return clearInterval(qrTimer);
         if (Date.now() >= activeSession.expires) {
           activeSession.token = genToken(); activeSession.expires = Date.now()+activeSession.interval*1000; save(); drawQr();
         }
@@ -513,8 +638,8 @@
     function checkIn() {
       const sessionId = document.getElementById("stuSession").value.trim();
       const token = document.getElementById("stuToken").value.trim();
-      const session = sessions.find(s => s.id === sessionId);
-      if (!session) return notify("رقم الجلسة غير صحيح");
+      const session = sessions.find(s => s.id === sessionId && s.active);
+      if (!session) return notify("رقم الجلسة غير صحيح أو منتهية");
       if (session.token !== token || Date.now() > session.expires) return notify("الرمز غير صحيح أو انتهت صلاحيته");
       if (logs.some(l => l.sessionId === sessionId && l.studentId === current.id)) return notify("تم تسجيل حضورك مسبقاً");
       logs.unshift({ sessionId, course:session.course, studentId:current.id, studentName:current.name, time:new Date().toLocaleTimeString("ar-EG") });
@@ -522,11 +647,13 @@
     }
     function renderAttendance() {
       if (current.role === "doctor") {
-        const list = activeSession ? logs.filter(l => l.sessionId === activeSession.id) : [];
-        document.getElementById("attendanceList").innerHTML = list.length ? list.map(l => `<div class="list-item"><strong>${l.studentName}</strong><span>${l.time}</span></div>`).join("") : '<p style="color:#888;font-size:13px">لا يوجد حضور مسجل بعد.</p>';
+        renderSessionOptions();
+        const sessionId = document.getElementById("attSessionSelect").value || activeSession?.id;
+        const list = sessionId ? logs.filter(l => l.sessionId === sessionId) : [];
+        document.getElementById("attendanceList").innerHTML = list.length ? list.map(l => `<div class="list-item"><strong>${escapeHtml(l.studentName)} (${escapeHtml(l.studentId)})</strong><span>${escapeHtml(l.time)}</span></div>`).join("") : '<p style="color:#888;font-size:13px">لا يوجد حضور مسجل لهذه الجلسة بعد.</p>';
       } else if (current.role === "student") {
         const mine = logs.filter(l => l.studentId === current.id);
-        document.getElementById("myAttendance").innerHTML = mine.length ? mine.map(l => `<div class="list-item"><span>${l.course}</span><strong>${l.time}</strong></div>`).join("") : '<p style="color:#888;font-size:13px">لم يتم تسجيل حضور لك بعد.</p>';
+        document.getElementById("myAttendance").innerHTML = mine.length ? mine.map(l => `<div class="list-item"><span>${escapeHtml(l.course)}</span><strong>${escapeHtml(l.time)}</strong></div>`).join("") : '<p style="color:#888;font-size:13px">لم يتم تسجيل حضور لك بعد.</p>';
       }
     }
     function renderOwnerDashboard() {
